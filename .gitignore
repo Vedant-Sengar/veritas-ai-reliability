@@ -1,0 +1,15 @@
+﻿# Secrets
+.env
+backend/.env
+
+# Python virtual environment & cache
+backend/venv/
+**/__pycache__/
+*.pyc
+
+# Node modules & Vite build output
+frontend/node_modules/
+frontend/dist/
+
+# SQLite database (we'll add this in Phase 2)
+*.db
