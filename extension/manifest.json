@@ -1,28 +1,29 @@
 {
   "manifest_version": 3,
-  "name": "VERITAS — AI Reliability & Trust Layer",
-  "version": "1.0.0",
-  "description": "Real-time claim verification, hallucination detection, and reliability scoring for AI responses.",
+  "name": "VERITAS — Floating AI Trust Layer",
+  "version": "2.1.0",
+  "description": "Movable floating AI reliability auditor with X-Ray Vision, Auto-Scan, and claim verification.",
   "permissions": [
+    "contextMenus",
+    "storage",
     "activeTab",
     "scripting"
   ],
   "host_permissions": [
     "http://127.0.0.1:8000/*",
-    "http://localhost:8000/*"
+    "http://localhost:8000/*",
+    "<all_urls>"
   ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
-    "default_popup": "popup.html",
-    "default_title": "Audit AI Response with VERITAS"
+    "default_title": "Toggle VERITAS Floating Window"
   },
   "content_scripts": [
     {
       "matches": [
-        "https://chatgpt.com/*",
-        "https://chat.openai.com/*",
-        "https://gemini.google.com/*",
-        "https://claude.ai/*",
-        "https://www.perplexity.ai/*"
+        "<all_urls>"
       ],
       "js": ["content.js"],
       "run_at": "document_idle"

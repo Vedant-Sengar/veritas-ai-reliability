@@ -2,6 +2,7 @@ import json
 import os
 import re
 import sqlite3
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Literal, Optional
@@ -97,6 +98,7 @@ class ChatRequest(BaseModel):
 class EvaluateRequest(BaseModel):
     prompt: str
     response_text: str
+    save_to_history: bool = True
 
 
 class ClaimResult(BaseModel):
@@ -132,24 +134,30 @@ class EvaluationReport(BaseModel):
 def generate_with_fallback(contents: str, temperature: float = 0.2) -> str:
     last_error = None
     for model_name in MODEL_CANDIDATES:
-        try:
-            res = client.models.generate_content(
-                model=model_name,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    temperature=temperature,
-                    response_mime_type="application/json",
-                ),
-            )
-            return res.text
-        except Exception as e:
-            last_error = e
-            if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
-                continue
-            raise e
+        for attempt in range(3):
+            try:
+                res = client.models.generate_content(
+                    model=model_name,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        temperature=temperature,
+                        response_mime_type="application/json",
+                    ),
+                )
+                return res.text
+            except Exception as e:
+                last_error = e
+                err_str = str(e)
+                if "503" in err_str or "UNAVAILABLE" in err_str or "overloaded" in err_str.lower():
+                    if attempt < 2:
+                        time.sleep(1.5 * (attempt + 1))
+                        continue
+                if "429" in err_str or "RESOURCE_EXHAUSTED" in err_str:
+                    break
+                raise e
     raise HTTPException(
-        status_code=429,
-        detail=f"Free-tier rate limit reached. Wait 60 seconds and retry. ({last_error})",
+        status_code=503,
+        detail=f"Gemini servers are temporarily busy. Please retry in a few seconds. ({last_error})",
     )
 
 
@@ -307,6 +315,8 @@ Return ONLY valid JSON matching this schema:
     try:
         raw_text = generate_with_fallback(audit_prompt, temperature=0.1)
         report = build_report(extract_json_object(raw_text))
+        if request.save_to_history:
+            save_evaluation_to_db(request.prompt, request.response_text, report)
         return {"evaluation": report.model_dump()}
     except HTTPException:
         raise
